@@ -21,16 +21,15 @@ def get_similar_columns(question):
 
 def generate_sql(question):
     matched_columns = get_similar_columns(question)
-    system_prompt = f"""You are an expert SQL writer. Using columns {', '.join(matched_columns)},
-generate an SQL query for the question below. Use only table 'movies'. Return only the query."""
+    system_prompt = f"""You are an expert SQL writer.
+Given columns {', '.join(matched_columns)}, 
+generate an SQL query using table 'movies'.
+Return ONLY a JSON like {{"query": "<your SQL query>"}}
+No explanations, no code blocks, just pure JSON.
+"""
 
     response = model_gemini.generate_content(system_prompt + f"\n\nQuestion: {question}")
-    raw_query = response.text.strip()
+    raw_response = response.text.strip()
 
-    # ✅ NEW: Clean any ```sql ... ``` markdown
-    if raw_query.startswith("```sql"):
-        raw_query = raw_query.replace("```sql", "").replace("```", "").strip()
-    elif raw_query.startswith("```"):
-        raw_query = raw_query.replace("```", "").strip()
-
-    return raw_query
+    parsed = SQLQuery.parse_raw(raw_response)  
+    return parsed.query
