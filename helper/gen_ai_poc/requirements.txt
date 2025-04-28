@@ -1,7 +1,6 @@
 streamlit
-langchain
-faiss-cpu
+chromadb
 sentence-transformers
+langchain
 pydantic
-python-dotenv
-google-generativeai
+pandas
