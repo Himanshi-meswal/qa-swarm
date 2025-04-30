@@ -1,25 +1,11 @@
-# app.py
-
 import streamlit as st
 import sqlite3
-import chromadb
-import os
-from dotenv import load_dotenv
+from chroma_client import get_chroma_client
+from query_engine import generate_sql_or_followup
 from typing import List
-from query_engine import generate_sql_from_question
 
-# --- Load environment variables ---
-load_dotenv()
-
-# --- Connect to ChromaDB ---
-chroma_client = chromadb.PersistentClient(path="./chroma_northwind_full/")
-
-# --- Initialize Streamlit Session State ---
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-
-# --- Streamlit App UI ---
-st.set_page_config(page_title="🧠 SQL Chatbot over ChromaDB", layout="wide")
+# --- Page configuration ---
+st.set_page_config(page_title="🧠 SQL Chatbot with Follow-ups", layout="wide")
 st.title("🧠 Natural Language to SQL Chatbot (ChromaDB)")
 
 # --- Sidebar: Select tables ---
@@ -35,36 +21,47 @@ selected_tables = st.sidebar.multiselect(
     available_tables
 )
 
-if selected_tables:
-    st.sidebar.success("✅ Selected Tables:")
-    st.sidebar.json(selected_tables)
+st.sidebar.write("✅ Selected Tables:", selected_tables)
 
-# --- Main Chat Area ---
+# --- Initialize chat history ---
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+# --- Chat UI ---
 st.write("---")
 st.subheader("Ask a question in plain English:")
 
 user_input = st.chat_input("Type your question...")
 
-# Show existing chat history
+# --- Display existing chat messages ---
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
-# --- When user sends a new input ---
+# --- Process user input ---
 if user_input:
     # Add user message
     st.session_state.messages.append({"role": "user", "content": user_input})
     with st.chat_message("user"):
         st.markdown(user_input)
 
+    # Handle empty table selection
     if not selected_tables:
-        assistant_message = "❌ Please select at least one table from the sidebar before asking a question."
+        assistant_message = "❌ Please select at least one table from the sidebar."
     else:
+        # Pass chat history to engine (only user messages, optionally add assistant ones)
+        chat_history = [msg["content"] for msg in st.session_state.messages if msg["role"] == "user"]
+
         try:
-            sql_answer = generate_sql_from_question(user_input, selected_tables)
-            assistant_message = f"```sql\n{sql_answer.query}\n```\n\n**Explanation:** {sql_answer.explanation}"
+            response_type, response = generate_sql_or_followup(user_input, selected_tables, chat_history)
+            if response_type == "sql":
+                assistant_message = f"```sql\n{response.sql_query}\n```\n\n**Explanation:** {response.explanation}"
+            elif response_type == "followup":
+                assistant_message = f"{response.explanation}"
+            else:
+                assistant_message = f"⚠️ Error: {response}"
         except Exception as e:
-            assistant_message = f"❌ Error generating SQL query: {str(e)}"
+            assistant_message = f"❌ An error occurred: {e}"
 
     # Add assistant message
     st.session_state.messages.append({"role": "assistant", "content": assistant_message})

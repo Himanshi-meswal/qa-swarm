@@ -1,70 +1,107 @@
-# query_engine.py
-
-import google.generativeai as genai
-from pydantic import BaseModel, ValidationError
-from typing import List
-import json
-import re
+from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
+from langchain.output_parsers import PydanticOutputParser
+from langchain_chroma import Chroma
+from pydantic import BaseModel
+from typing import List, Tuple, Union
 import os
+from dotenv import load_dotenv
 
-# Initialize Gemini client
-genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
-model = genai.GenerativeModel('gemini-1.5-pro-latest')
+# Load environment variables
+load_dotenv()
 
-# --- Define STRICT Pydantic Schema ---
-class SQLAnswer(BaseModel):
-    query: str
+# --- Pydantic models ---
+class SQLResponse(BaseModel):
+    sql_query: str
     explanation: str
 
-def clean_json(text: str) -> str:
-    """Extract JSON object from messy LLM output."""
-    try:
-        json_pattern = r'\{.*?\}'
-        match = re.search(json_pattern, text, re.DOTALL)
-        if match:
-            return match.group(0)
-    except Exception as e:
-        print(f"Error cleaning JSON: {e}")
-    return text
+class FollowUpResponse(BaseModel):
+    explanation: str
 
-def generate_sql_from_question(question: str, selected_tables: List[str]) -> SQLAnswer:
-    tables_str = ", ".join(selected_tables)
+# --- Initialize Gemini LLM ---
+llm = ChatGoogleGenerativeAI(
+    model="models/gemini-1.5-pro-latest",
+    temperature=0.2,
+    google_api_key=os.getenv("GOOGLE_API_KEY")
+)
 
-    prompt = f"""
-You are an expert SQL assistant.
+# --- LangChain parsers ---
+sql_parser = PydanticOutputParser(pydantic_object=SQLResponse)
+followup_parser = PydanticOutputParser(pydantic_object=FollowUpResponse)
 
-Given:
-- Selected Tables: {tables_str}
-- User Question: {question}
+# --- ChromaDB Setup ---
+embedding = GoogleGenerativeAIEmbeddings(
+    model="models/embedding-001",
+    google_api_key=os.getenv("GOOGLE_API_KEY")
+)
+chroma = Chroma(persist_directory="./chroma_northwind_full_hf/", embedding_function=embedding)
+retriever = chroma.as_retriever()
 
-Task:
-Generate an SQLite-compatible SQL query that answers the question **using the given tables**.
-Respond ONLY with a STRICT JSON object like:
+# --- Prompts ---
+def classify_question_prompt(question: str) -> str:
+    return f"""
+Classify the user input strictly into one of the following:
+- 'sql' : if the user is asking for an SQL query generation.
+- 'followup' : if the user is asking about previous queries, explanations, validations.
 
-{{
-  "query": "<SQL query>",
-  "explanation": "<brief explanation>"
-}}
+User input: "{question}"
 
-Rules:
-- DO NOT add extra text outside the JSON.
-- Only respond with pure JSON.
-- Keep the SQL query as accurate and safe as possible.
+Respond only with 'sql' or 'followup'.
 """
 
-    # --- Gemini Response ---
-    response = model.generate_content(
-        prompt,
-        generation_config={"temperature": 0.3}
-    )
+def generate_sql_prompt(question: str, tables: List[str]) -> str:
+    tables_text = ", ".join(tables)
+    format_instructions = sql_parser.get_format_instructions()
+    return f"""
+You are an expert SQL assistant.
+The user question is about the tables: {tables_text}.
+Generate an SQL query based on the question.
+{format_instructions}
 
-    raw_output = response.text
-    json_cleaned = clean_json(raw_output)
+Question: {question}
+"""
 
-    # --- Pydantic Strict Validation ---
+def generate_followup_prompt_with_context(question: str, context: str, chat_history: str) -> str:
+    format_instructions = followup_parser.get_format_instructions()
+    return f"""
+You are a helpful assistant.
+
+Chat history:
+{chat_history}
+
+Context:
+{context}
+
+Question: {question}
+{format_instructions}
+"""
+
+# --- Main function ---
+def generate_sql_or_followup(
+    question: str,
+    selected_tables: List[str],
+    chat_history: List[str]
+) -> Tuple[str, Union[SQLResponse, FollowUpResponse, str]]:
+
     try:
-        parsed_dict = json.loads(json_cleaned)
-        sql_answer = SQLAnswer(**parsed_dict)  # Strict check using Pydantic
-        return sql_answer
-    except (json.JSONDecodeError, ValidationError) as e:
-        raise ValueError(f"❌ Error parsing Gemini output into strict SQLAnswer format: {e}")
+        classification_prompt = classify_question_prompt(question)
+        classification = llm.invoke(classification_prompt).content.strip().lower()
+
+        if classification == "sql":
+            sql_prompt = generate_sql_prompt(question, selected_tables)
+            output = llm.invoke(sql_prompt)
+            return "sql", sql_parser.parse(output.content)
+
+        elif classification == "followup":
+            relevant_docs = retriever.invoke(question)
+            rag_context = "\n".join(doc.page_content for doc in relevant_docs)
+            chat_hist = "\n".join([f"User: {msg}" for msg in chat_history])
+
+            followup_prompt = generate_followup_prompt_with_context(question, rag_context, chat_hist)
+            output = llm.invoke(followup_prompt)
+            return "followup", followup_parser.parse(output.content)
+
+        else:
+            return "error", f"❌ Invalid classification: {classification}"
+
+    except Exception as e:
+        return "error", f"❌ Failed: {str(e)}"
