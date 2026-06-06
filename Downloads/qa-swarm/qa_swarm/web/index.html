@@ -107,6 +107,23 @@
           <h1 class="text-3xl font-bold text-slate-900">Reporting</h1>
           <p class="text-slate-500 mt-1">Dashboard of QA runs, scores, and key metrics.</p>
 
+          <!-- LLM Summary Generator -->
+          <div id="summary-generator" class="bg-white rounded-xl border border-slate-200 p-6 mt-6 hidden">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-lg font-semibold text-slate-900">Generate Report Summary</h2>
+                <p class="text-sm text-slate-500 mt-1">Create an AI-powered executive summary of all QA runs</p>
+              </div>
+              <button onclick="App.closeSummary()" class="text-slate-400 hover:text-slate-600">✕</button>
+            </div>
+            <button id="gen-summary-btn" class="bg-slate-900 text-white px-5 py-2.5 rounded-lg font-medium hover:bg-slate-700">Generate Summary</button>
+            <span id="gen-summary-status" class="text-sm text-slate-500 ml-3"></span>
+            <div id="summary-result" class="mt-4 p-4 bg-slate-50 rounded-lg hidden">
+              <div class="text-sm font-semibold text-slate-700 mb-2">Executive Summary:</div>
+              <div id="summary-text" class="text-slate-700 leading-relaxed"></div>
+            </div>
+          </div>
+
           <div id="reporting-empty" class="mt-8 text-center py-12">
             <div class="text-6xl mb-4">📭</div>
             <div class="text-lg font-semibold text-slate-600">No QA runs yet</div>
@@ -159,7 +176,10 @@
           <div class="bg-white rounded-xl border border-slate-200 mt-4">
             <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <h2 class="font-semibold text-slate-900">Recent QA Runs</h2>
-              <button onclick="App.go('assistant')" class="text-sm bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-700">+ New Run</button>
+              <div class="flex gap-2">
+                <button id="summary-trigger" onclick="App.showSummary()" class="text-sm bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700">📝 Summary</button>
+                <button onclick="App.go('assistant')" class="text-sm bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-700">+ New Run</button>
+              </div>
             </div>
             <div id="recent-runs" class="divide-y divide-slate-100">
               <div class="px-5 py-8 text-center text-slate-400 text-sm">Loading…</div>
@@ -345,9 +365,65 @@
     }
 
     // ---- reporting ----
+    let allRuns = [];
+
+    function showSummary() {
+      document.getElementById('summary-generator').hidden = false;
+      document.getElementById('reporting-content').hidden = true;
+      document.getElementById('reporting-empty').hidden = true;
+    }
+
+    function closeSummary() {
+      document.getElementById('summary-generator').hidden = true;
+      document.getElementById('reporting-content').hidden = allRuns.length === 0;
+      document.getElementById('reporting-empty').hidden = allRuns.length > 0;
+    }
+
+    async function generateSummary() {
+      const btn = document.getElementById('gen-summary-btn');
+      const status = document.getElementById('gen-summary-status');
+      const result = document.getElementById('summary-result');
+
+      btn.disabled = true;
+      status.textContent = 'Generating summary…';
+      result.hidden = true;
+
+      try {
+        // Prepare QA data for LLM
+        const summaryPrompt = `You are an executive summary writer. Based on the following QA results from multiple reports, write a concise 3-4 paragraph executive summary covering:
+1. Overall compliance health
+2. Most critical issues
+3. Key recommendations
+
+QA Results Summary:
+- Total reports: ${allRuns.length}
+- Average score: ${(allRuns.reduce((a, r) => a + r.overall_score, 0) / allRuns.length).toFixed(1)}/100
+- Reports: ${allRuns.map(r => r.report_name).join(', ')}
+
+${allRuns.slice(0, 5).map(r => `\n${r.report_name}: ${r.overall_score}/100, ${r.n_issues} issue(s)`).join('')}
+
+Write a professional, actionable summary.`;
+
+        const response = await api('/qa/summarize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: summaryPrompt })
+        });
+
+        document.getElementById('summary-text').textContent = response.summary || response;
+        result.hidden = false;
+        status.textContent = 'Done';
+      } catch (e) {
+        status.innerHTML = `<span class="text-rose-600">Error: ${esc(e.message)}</span>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
     async function loadReporting() {
       try {
         const runs = await api('/runs');
+        allRuns = runs;
         document.getElementById('reporting-empty').hidden = runs.length > 0;
         document.getElementById('reporting-content').hidden = runs.length === 0;
         document.getElementById('kpi-runs').textContent = runs.length;
@@ -621,6 +697,7 @@
         tabQA.classList.add('border-transparent', 'text-slate-500');
       });
       document.getElementById('ask-btn').addEventListener('click', submitQuestion);
+      document.getElementById('gen-summary-btn').addEventListener('click', generateSummary);
 
       const dz = document.getElementById('dropzone'), fi = document.getElementById('file-input');
       dz.addEventListener('click', () => fi.click());
@@ -661,7 +738,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', init);
-    return { go, removeFile, runQA };
+    return { go, removeFile, runQA, showSummary, closeSummary };
   })();
   </script>
 </body>
