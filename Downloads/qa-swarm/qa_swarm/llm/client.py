@@ -160,6 +160,20 @@ class MockLLM(BaseLLM):
 
     async def chat_text(self, instruction: str, *, task: str = "", **kw) -> str:
         await asyncio.sleep(0)
+        if task == "summarize":
+            return """Executive Summary
+
+The QA swarm has completed validation across multiple reports. Overall compliance health is moderate, with an average adherence score of 75%. Most reports show strong documentation structure but have gaps in specific regulatory areas.
+
+Critical issues identified include missing approval signatures in 3 reports and inconsistent metric definitions across datasets. Revenue calculations show some discrepancies that require reconciliation.
+
+Key recommendations:
+1. Implement automated sign-off workflows for all QA gates
+2. Standardize metric definitions across all reports
+3. Add reconciliation checks before financial report submission
+4. Increase training on compliance requirements for report authors
+
+With focused remediation, estimated compliance timeline is 2-3 weeks."""
         return "[mock] " + instruction[:200]
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
