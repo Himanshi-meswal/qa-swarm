@@ -439,10 +439,12 @@
     async function runQA() {
       if (!files.length) return;
       const btn = document.getElementById('run-btn'), status = document.getElementById('run-status');
-      btn.disabled = true; status.textContent = `Running ${files.length} report(s)…`;
+      btn.disabled = true;
+      const instruction = document.getElementById('nl-instruction').value.trim();
+      const instrMsg = instruction ? ` (focus: ${instruction.substring(0, 40)}${instruction.length > 40 ? '…' : ''})` : '';
+      status.textContent = `Running ${files.length} report(s)${instrMsg}…`;
       const fd = new FormData();
       files.forEach(f => fd.append('files', f));
-      const instruction = document.getElementById('nl-instruction').value.trim();
       if (instruction) fd.append('instruction', instruction);
       try {
         const reports = await api('/qa', { method: 'POST', body: fd });
@@ -460,7 +462,11 @@
 
     function renderResults(reports, opts) {
       const el = document.getElementById('results');
-      el.innerHTML = reports.map((r, idx) => {
+      const instruction = document.getElementById('nl-instruction').value.trim();
+      const instrHeader = instruction
+        ? `<div class="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg"><div class="text-sm text-blue-900"><strong>Focus:</strong> ${esc(instruction)}</div></div>`
+        : '';
+      el.innerHTML = instrHeader + reports.map((r, idx) => {
         const p = passCounts(r.dimension_scores);
         const issues = (r.findings || []).filter(f => f.verdict !== 'pass');
         const sevCounts = { critical: 0, major: 0, minor: 0, info: 0 };
