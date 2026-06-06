@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QA Swarm Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    .scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+  <div class="min-h-screen flex">
+    <!-- Sidebar -->
+    <aside class="w-60 bg-slate-900 text-slate-300 flex flex-col shrink-0">
+      <div class="px-5 py-5 border-b border-slate-800">
+        <div class="text-white font-semibold text-lg">QA Swarm</div>
+        <div id="nav-provider" class="text-xs text-slate-400 mt-1">connecting…</div>
+      </div>
+      <nav class="flex-1 py-3">
+        <button data-tab="about" class="nav-btn w-full text-left px-5 py-2.5 hover:bg-slate-800 hover:text-white transition flex items-center gap-3"><span>ℹ</span> About</button>
+        <button data-tab="reporting" class="nav-btn w-full text-left px-5 py-2.5 hover:bg-slate-800 hover:text-white transition flex items-center gap-3"><span>📊</span> Reporting</button>
+        <button data-tab="assistant" class="nav-btn w-full text-left px-5 py-2.5 hover:bg-slate-800 hover:text-white transition flex items-center gap-3"><span>⬆</span> Assistant</button>
+        <button data-tab="kb" class="nav-btn w-full text-left px-5 py-2.5 hover:bg-slate-800 hover:text-white transition flex items-center gap-3"><span>▤</span> Knowledge Base</button>
+      </nav>
+      <div class="px-5 py-4 text-xs text-slate-500 border-t border-slate-800">v0.2.0 · local swarm</div>
+    </aside>
+
+    <!-- Main -->
+    <main class="flex-1 overflow-y-auto h-screen scrollbar-thin">
+      <div class="max-w-6xl mx-auto px-8 py-8">
+
+        <!-- ============ ABOUT ============ -->
+        <section data-panel="about">
+          <h1 class="text-3xl font-bold text-slate-900">About QA Swarm</h1>
+          <div class="mt-6 space-y-6 max-w-3xl">
+            <div class="bg-white rounded-xl border border-slate-200 p-6">
+              <h2 class="text-xl font-semibold text-slate-900">What is QA Swarm?</h2>
+              <p class="text-slate-600 mt-3 leading-relaxed">
+                QA Swarm is an intelligent audit system that automatically validates business reports against a body of governance documentation. It's built on a multi-agent architecture where specialized validators work concurrently to check reports on multiple dimensions: consistency (internal contradictions), adherence (compliance with guidelines), and numeric integrity (totals, thresholds, tolerances).
+              </p>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-6">
+              <h2 class="text-xl font-semibold text-slate-900">How it Works</h2>
+              <div class="mt-4 space-y-4 text-slate-600">
+                <div class="flex gap-4">
+                  <div class="text-2xl">1️⃣</div>
+                  <div>
+                    <div class="font-semibold text-slate-900">Build Once</div>
+                    <p class="text-sm mt-1">Upload your governance documentation (SOPs, compliance guides, standards) once. The system extracts checkable requirements and builds a persistent knowledge base.</p>
+                  </div>
+                </div>
+                <div class="flex gap-4">
+                  <div class="text-2xl">2️⃣</div>
+                  <div>
+                    <div class="font-semibold text-slate-900">Ingest Reports</div>
+                    <p class="text-sm mt-1">Upload business reports (Excel, PDF, DOCX) for audit. The system chunks and indexes them for analysis.</p>
+                  </div>
+                </div>
+                <div class="flex gap-4">
+                  <div class="text-2xl">3️⃣</div>
+                  <div>
+                    <div class="font-semibold text-slate-900">Run Parallel Validators</div>
+                    <p class="text-sm mt-1"><strong>Numeric Agent:</strong> checks arithmetic and numeric thresholds. <strong>Consistency Agent:</strong> detects internal contradictions. <strong>Adherence Agent:</strong> validates against knowledge base requirements (each finding cites its source).</p>
+                  </div>
+                </div>
+                <div class="flex gap-4">
+                  <div class="text-2xl">4️⃣</div>
+                  <div>
+                    <div class="font-semibold text-slate-900">Get Actionable Results</div>
+                    <p class="text-sm mt-1">Receive a scored report with grounded findings, recommendations, and visual dashboards. Every issue links back to the governance clause it violated.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-6">
+              <h2 class="text-xl font-semibold text-slate-900">The Three Validators</h2>
+              <div class="mt-4 grid grid-cols-3 gap-4 text-sm">
+                <div class="border border-slate-200 rounded-lg p-4">
+                  <div class="font-semibold text-slate-900">📐 Numeric</div>
+                  <p class="text-slate-600 mt-2">Rule-based validation of totals, sums, percentages, and numeric tolerances. Deterministic, no LLM.</p>
+                </div>
+                <div class="border border-slate-200 rounded-lg p-4">
+                  <div class="font-semibold text-slate-900">🔄 Consistency</div>
+                  <p class="text-slate-600 mt-2">LLM-powered detection of internal contradictions, conflicting claims, and logical inconsistencies within the report.</p>
+                </div>
+                <div class="border border-slate-200 rounded-lg p-4">
+                  <div class="font-semibold text-slate-900">✓ Adherence</div>
+                  <p class="text-slate-600 mt-2">RAG-based requirement checking. Retrieves governing clauses from your KB and validates the report against each one.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-blue-50 border border-blue-200 rounded-xl p-6">
+              <div class="font-semibold text-blue-900">💡 Key Insight</div>
+              <p class="text-blue-800 text-sm mt-2">Every finding is grounded — it cites the source requirement from your knowledge base. No unsubstantiated verdicts.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ REPORTING ============ -->
+        <section data-panel="reporting" hidden>
+          <h1 class="text-3xl font-bold text-slate-900">Reporting</h1>
+          <p class="text-slate-500 mt-1">Dashboard of QA runs, scores, and key metrics.</p>
+
+          <!-- LLM Summary Generator -->
+          <div id="summary-generator" hidden class="space-y-6">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-2xl font-bold text-slate-900">Executive Summary</h2>
+                <p class="text-slate-500 mt-1">AI-powered synthesis of all QA runs</p>
+              </div>
+              <button onclick="App.closeSummary()" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200">← Back to Dashboard</button>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-6">
+              <button id="gen-summary-btn" class="bg-blue-600 text-white px-6 py-2.5 rounded-lg font-medium hover:bg-blue-700">Generate Summary</button>
+              <span id="gen-summary-status" class="text-sm text-slate-500 ml-3"></span>
+            </div>
+
+            <div id="summary-result" hidden class="bg-white rounded-xl border border-slate-200 p-8">
+              <div class="prose prose-sm max-w-4xl mx-auto">
+                <div class="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-4">Executive Summary</div>
+                <div id="summary-text" class="text-lg text-slate-800 leading-relaxed whitespace-pre-wrap"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="reporting-empty" class="mt-8 text-center py-12">
+            <div class="text-6xl mb-4">📭</div>
+            <div class="text-lg font-semibold text-slate-600">No QA runs yet</div>
+            <p class="text-slate-500 mt-2">Start by uploading reports in the <b>Assistant</b> tab to generate QA results and view them here.</p>
+            <button onclick="App.go('assistant')" class="mt-4 bg-slate-900 text-white px-4 py-2 rounded-lg hover:bg-slate-700">Go to Assistant</button>
+          </div>
+
+          <!-- KPI row (hidden until runs exist) -->
+          <div id="reporting-content" hidden>
+          <div class="grid grid-cols-5 gap-4 mt-6">
+            <div class="bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-xl border border-emerald-200 p-5">
+              <div class="text-xs uppercase tracking-wide text-emerald-700 font-semibold">Reports QA'd</div>
+              <div id="kpi-runs" class="text-3xl font-bold text-emerald-900 mt-2">–</div>
+            </div>
+            <div class="bg-gradient-to-br from-amber-50 to-amber-100 rounded-xl border border-amber-200 p-5">
+              <div class="text-xs uppercase tracking-wide text-amber-700 font-semibold">Avg Score</div>
+              <div id="kpi-avg" class="text-3xl font-bold text-amber-900 mt-2">–</div>
+            </div>
+            <div class="bg-gradient-to-br from-sky-50 to-sky-100 rounded-xl border border-sky-200 p-5">
+              <div class="text-xs uppercase tracking-wide text-sky-700 font-semibold">Checks Passed</div>
+              <div id="kpi-pass" class="text-3xl font-bold text-sky-900 mt-2">–</div>
+            </div>
+            <div class="bg-gradient-to-br from-rose-50 to-rose-100 rounded-xl border border-rose-200 p-5">
+              <div class="text-xs uppercase tracking-wide text-rose-700 font-semibold">Open Issues</div>
+              <div id="kpi-issues" class="text-3xl font-bold text-rose-900 mt-2">–</div>
+            </div>
+            <div class="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl border border-purple-200 p-5">
+              <div class="text-xs uppercase tracking-wide text-purple-700 font-semibold">Inconsistencies</div>
+              <div id="kpi-inconsistent" class="text-3xl font-bold text-purple-900 mt-2">–</div>
+            </div>
+          </div>
+
+          <!-- Charts -->
+          <div class="grid grid-cols-3 gap-4 mt-4">
+            <div class="bg-white rounded-xl border border-slate-200 p-5">
+              <h2 class="font-semibold text-slate-900 text-sm">Score Distribution</h2>
+              <div class="mt-3 h-56"><canvas id="chart-scores"></canvas></div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-5">
+              <h2 class="font-semibold text-slate-900 text-sm">Issues by Severity</h2>
+              <div class="mt-3 h-56"><canvas id="chart-severity"></canvas></div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-5">
+              <h2 class="font-semibold text-slate-900 text-sm">Checks by Type</h2>
+              <div class="mt-3 h-56"><canvas id="chart-checks"></canvas></div>
+            </div>
+          </div>
+
+          <!-- Recent runs -->
+          <div class="bg-white rounded-xl border border-slate-200 mt-4">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+              <h2 class="font-semibold text-slate-900">Recent QA Runs</h2>
+              <div class="flex gap-2">
+                <button id="refresh-btn" onclick="App.refreshReporting()" class="text-sm bg-slate-600 text-white px-3 py-1.5 rounded-lg hover:bg-slate-700">🔄 Refresh</button>
+                <button onclick="App.go('assistant')" class="text-sm bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-700">+ New Run</button>
+              </div>
+            </div>
+            <div id="recent-runs" class="divide-y divide-slate-100">
+              <div class="px-5 py-8 text-center text-slate-400 text-sm">Loading…</div>
+            </div>
+          </div>
+          </div><!-- end reporting-content -->
+        </section>
+
+        <!-- ============ ASSISTANT (Run QA) ============ -->
+        <section data-panel="assistant" hidden>
+          <h1 class="text-3xl font-bold text-slate-900">Assistant</h1>
+          <p class="text-slate-500 mt-1">Audit reports or ask questions about your knowledge base and reports.</p>
+
+          <!-- QA Mode -->
+            <!-- Step 1: KB status check -->
+            <div id="kb-warning" class="bg-amber-50 border border-amber-200 rounded-xl p-4 mt-6 hidden">
+              <div class="font-semibold text-amber-900 text-sm">📚 Knowledge Base Required</div>
+              <p class="text-sm text-amber-800 mt-1">Upload governance documentation to the <b>Knowledge Base</b> tab first. The QA system validates reports against your requirements.</p>
+              <button onclick="App.go('kb')" class="mt-2 text-sm text-amber-600 hover:text-amber-900 underline">Go to Knowledge Base →</button>
+            </div>
+
+            <!-- LLM Question -->
+            <div class="bg-white rounded-xl border border-slate-200 mt-6 p-5">
+              <label class="block text-sm font-semibold text-slate-900">Ask a question about your knowledge base and reports</label>
+              <div class="flex gap-2 mt-2">
+                <textarea id="nl-instruction" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm resize-none" rows="2" placeholder="e.g., 'Is the post-mortem present in the report?' or 'What are the main compliance gaps?'"></textarea>
+                <button id="focus-btn" class="px-3 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-700 whitespace-nowrap">Get Answer</button>
+              </div>
+              <p class="text-xs text-slate-500 mt-2">The LLM will answer based on your knowledge base and uploaded reports.</p>
+
+              <!-- LLM Response -->
+              <div id="focus-response" class="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg" style="display: none;">
+                <div class="text-sm text-blue-900 font-semibold mb-2">LLM Answer:</div>
+                <div id="focus-answer" class="text-slate-700 leading-relaxed text-sm"></div>
+              </div>
+            </div>
+
+          <!-- File upload -->
+          <div id="dropzone" class="mt-4 border-2 border-dashed border-slate-300 rounded-xl p-10 text-center bg-white cursor-pointer hover:border-slate-400 transition">
+            <div class="text-slate-400 text-4xl">⬆</div>
+            <div class="mt-2 font-medium text-slate-700">Drag &amp; drop reports here</div>
+            <div class="text-sm text-slate-400">or click to browse (Excel, PDF, DOCX, MD, TXT)</div>
+            <input id="file-input" type="file" multiple class="hidden" accept=".xlsx,.pdf,.docx,.md,.txt" />
+          </div>
+
+          <div id="file-list" class="mt-4 space-y-2"></div>
+
+          <!-- Display options -->
+          <div class="bg-slate-50 rounded-xl p-5 mt-4 border border-slate-200">
+            <label class="block text-sm font-semibold text-slate-900 mb-3">Display options</label>
+            <div class="space-y-2">
+              <label class="flex items-center gap-2"><input type="checkbox" id="opt-graphs" checked class="rounded"> <span class="text-sm text-slate-700">Show graphs & charts</span></label>
+              <label class="flex items-center gap-2"><input type="checkbox" id="opt-kpis" checked class="rounded"> <span class="text-sm text-slate-700">Show KPIs & scorecard</span></label>
+              <label class="flex items-center gap-2"><input type="checkbox" id="opt-issues" checked class="rounded"> <span class="text-sm text-slate-700">Show detailed issues</span></label>
+              <label class="flex items-center gap-2"><input type="checkbox" id="opt-recs" checked class="rounded"> <span class="text-sm text-slate-700">Show recommendations</span></label>
+            </div>
+          </div>
+
+          <!-- Run button -->
+          <div class="mt-5 flex items-center gap-3">
+            <button id="run-btn" disabled class="bg-slate-900 text-white px-5 py-2.5 rounded-lg font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-700">Run QA</button>
+            <button id="clear-btn" class="text-slate-500 px-3 py-2.5 rounded-lg hover:bg-slate-100">Clear</button>
+            <span id="run-status" class="text-sm text-slate-500"></span>
+          </div>
+
+          <!-- Results -->
+          <div id="results" class="mt-8 space-y-6"></div>
+        </section>
+
+        <!-- ============ KNOWLEDGE BASE ============ -->
+        <section data-panel="kb" hidden>
+          <div class="flex items-start justify-between">
+            <div>
+              <h1 class="text-3xl font-bold text-slate-900">Knowledge Base</h1>
+              <p class="text-slate-500 mt-1">Your governance documentation: SOPs, compliance guides, and standards.</p>
+            </div>
+            <button id="kb-reset-btn" class="text-sm text-rose-600 border border-rose-200 px-3 py-1.5 rounded-lg hover:bg-rose-50">Reset</button>
+          </div>
+
+          <!-- Summary card -->
+          <div class="bg-white rounded-xl border border-slate-200 p-5 mt-6">
+            <div class="grid grid-cols-3 gap-5">
+              <div class="col-span-2">
+                <h2 class="font-semibold text-slate-900 text-sm">Summary</h2>
+                <p id="kb-summary" class="text-sm text-slate-600 leading-relaxed mt-2">Loading…</p>
+                <div id="kb-sources" class="mt-3 text-xs text-slate-500"></div>
+              </div>
+              <div>
+                <div class="h-44"><canvas id="chart-kb"></canvas></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Upload -->
+          <div id="kb-dropzone" class="mt-4 border-2 border-dashed border-slate-300 rounded-xl p-6 text-center bg-white cursor-pointer hover:border-slate-400 transition">
+            <div class="font-medium text-slate-700">+ Add documentation</div>
+            <div class="text-sm text-slate-400">PDF / DOCX / MD / TXT (additive — builds on existing KB)</div>
+            <input id="kb-file-input" type="file" multiple class="hidden" accept=".pdf,.docx,.md,.txt" />
+          </div>
+
+          <!-- Requirements -->
+          <div id="kb-requirements" class="mt-4 space-y-4"></div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <script>
+  const App = (() => {
+    const api = (path, opts) => fetch(path, opts).then(async r => {
+      if (!r.ok) throw new Error((await r.text()) || r.statusText);
+      return r.headers.get('content-type')?.includes('json') ? r.json() : r.text();
+    });
+
+    let files = [];
+    const charts = {};
+    const SEV_COLORS = { critical: '#e11d48', major: '#f59e0b', minor: '#0ea5e9', info: '#94a3b8' };
+
+    function chart(id, config) {
+      if (charts[id]) charts[id].destroy();
+      const el = document.getElementById(id);
+      if (!el) return;
+      charts[id] = new Chart(el, config);
+    }
+
+    function go(tab) {
+      document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== tab);
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        const on = b.dataset.tab === tab;
+        b.classList.toggle('bg-slate-800', on);
+        b.classList.toggle('text-white', on);
+      });
+      if (tab === 'reporting') loadReporting();
+      if (tab === 'kb') loadKB();
+      if (tab === 'assistant') checkKBStatus();
+    }
+
+    function checkKBStatus() {
+      api('/health').then(h => {
+        const warning = document.getElementById('kb-warning');
+        if (!h.kb_built) {
+          warning.hidden = false;
+        } else {
+          warning.hidden = true;
+        }
+      }).catch(() => {});
+    }
+
+    const scoreColor = s => s >= 90 ? 'text-emerald-600' : s >= 75 ? 'text-amber-600' : 'text-rose-600';
+    const scoreHex = s => s >= 90 ? '#059669' : s >= 75 ? '#d97706' : '#e11d48';
+    const barColor = s => s >= 90 ? 'bg-emerald-500' : s >= 75 ? 'bg-amber-500' : 'bg-rose-500';
+    const sevBadge = sev => {
+      const m = { critical: 'bg-rose-100 text-rose-700', major: 'bg-amber-100 text-amber-700', minor: 'bg-sky-100 text-sky-700', info: 'bg-slate-100 text-slate-600' };
+      return `<span class="text-xs font-semibold px-2 py-0.5 rounded ${m[sev]||m.info}">${sev}</span>`;
+    };
+    const esc = s => (s||'').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    const stem = name => (name||'report').replace(/\.[^.]+$/, '');
+
+    function passCounts(dims) {
+      const adh = (dims||[]).find(d => d.name === 'adherence');
+      return adh ? { pass: adh.n_pass, checks: adh.n_checks } : { pass: 0, checks: 0 };
+    }
+
+    // ---- reporting ----
+    let allRuns = [];
+
+    function showSummary() {
+      document.getElementById('summary-generator').hidden = false;
+      document.getElementById('reporting-content').hidden = true;
+      document.getElementById('reporting-empty').hidden = true;
+      document.querySelectorAll('[id^="chart-"]').forEach(c => {
+        if (c.chart) c.chart.destroy();
+      });
+    }
+
+    function closeSummary() {
+      document.getElementById('summary-generator').hidden = true;
+      if (allRuns.length > 0) {
+        document.getElementById('reporting-content').hidden = false;
+        document.getElementById('reporting-empty').hidden = true;
+      } else {
+        document.getElementById('reporting-empty').hidden = false;
+        document.getElementById('reporting-content').hidden = true;
+      }
+    }
+
+    async function generateSummary() {
+      const btn = document.getElementById('gen-summary-btn');
+      const status = document.getElementById('gen-summary-status');
+      const result = document.getElementById('summary-result');
+
+      btn.disabled = true;
+      status.textContent = 'Generating summary…';
+      result.hidden = true;
+
+      try {
+        // Prepare QA data for LLM
+        const summaryPrompt = `You are an executive summary writer. Based on the following QA results from multiple reports, write a concise 3-4 paragraph executive summary covering:
+1. Overall compliance health
+2. Most critical issues
+3. Key recommendations
+
+QA Results Summary:
+- Total reports: ${allRuns.length}
+- Average score: ${(allRuns.reduce((a, r) => a + r.overall_score, 0) / allRuns.length).toFixed(1)}/100
+- Reports: ${allRuns.map(r => r.report_name).join(', ')}
+
+${allRuns.slice(0, 5).map(r => `\n${r.report_name}: ${r.overall_score}/100, ${r.n_issues} issue(s)`).join('')}
+
+Write a professional, actionable summary.`;
+
+        const response = await api('/qa/summarize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: summaryPrompt })
+        });
+
+        document.getElementById('summary-text').textContent = response.summary || response;
+        result.hidden = false;
+        status.textContent = 'Done';
+      } catch (e) {
+        status.innerHTML = `<span class="text-rose-600">Error: ${esc(e.message)}</span>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function loadReporting() {
+      try {
+        const runs = await api('/runs');
+        allRuns = runs;
+        document.getElementById('summary-generator').hidden = true;
+        document.getElementById('reporting-empty').hidden = runs.length > 0;
+        document.getElementById('reporting-content').hidden = runs.length === 0;
+        document.getElementById('kpi-runs').textContent = runs.length;
+        const avg = runs.length ? (runs.reduce((a, r) => a + r.overall_score, 0) / runs.length) : null;
+        document.getElementById('kpi-avg').innerHTML = avg === null ? '–' : `<span class="${scoreColor(avg)}">${avg.toFixed(1)}</span>`;
+
+        let pass = 0, checks = 0, issues = 0, inconsistent = 0;
+        runs.forEach(r => {
+          const p = passCounts(r.dimension_scores);
+          pass += p.pass;
+          checks += p.checks;
+          issues += r.n_issues;
+          const cons = (r.dimension_scores||[]).find(d => d.name === 'consistency');
+          inconsistent += cons ? cons.n_issues : 0;
+        });
+        document.getElementById('kpi-pass').textContent = checks ? `${pass}/${checks}` : '–';
+        document.getElementById('kpi-issues').textContent = issues;
+        document.getElementById('kpi-inconsistent').textContent = inconsistent;
+
+        // score bar chart
+        const recent = runs.slice(0, 8).reverse();
+        chart('chart-scores', {
+          type: 'bar',
+          data: {
+            labels: recent.map(r => stem(r.report_name)),
+            datasets: [{ data: recent.map(r => r.overall_score),
+              backgroundColor: recent.map(r => scoreHex(r.overall_score)), borderRadius: 4 }]
+          },
+          options: { plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, max: 100 }, x: { ticks: { font: { size: 9 } } } },
+            maintainAspectRatio: false }
+        });
+
+        // severity doughnut
+        const sevCounts = { critical: 0, major: 0, minor: 0, info: 0 };
+        await Promise.all(runs.slice(0, 12).map(async r => {
+          try { const d = await api(`/runs/${encodeURIComponent(r.stem)}`);
+            d.findings.filter(f => f.verdict !== 'pass').forEach(f => sevCounts[f.severity] = (sevCounts[f.severity]||0)+1);
+          } catch {} }));
+        const sevKeys = Object.keys(sevCounts).filter(k => sevCounts[k] > 0);
+        chart('chart-severity', {
+          type: 'doughnut',
+          data: { labels: sevKeys.length ? sevKeys : ['no issues'],
+            datasets: [{ data: sevKeys.length ? sevKeys.map(k => sevCounts[k]) : [1],
+              backgroundColor: sevKeys.length ? sevKeys.map(k => SEV_COLORS[k]) : ['#10b981'] }] },
+          options: { plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }, maintainAspectRatio: false }
+        });
+
+        // checks pie (numeric vs adherence issues)
+        const checkTypes = { numeric: 0, adherence: 0, consistency: 0 };
+        await Promise.all(runs.slice(0, 12).map(async r => {
+          try { const d = await api(`/runs/${encodeURIComponent(r.stem)}`);
+            d.findings.forEach(f => { if (f.kind === 'adherence') checkTypes.adherence++; else if (f.kind === 'consistency') checkTypes.consistency++; else checkTypes.numeric++; });
+          } catch {} }));
+        chart('chart-checks', {
+          type: 'doughnut',
+          data: { labels: ['Adherence', 'Consistency'],
+            datasets: [{ data: [checkTypes.adherence, checkTypes.consistency],
+              backgroundColor: ['#0ea5e9', '#f59e0b'] }] },
+          options: { plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }, maintainAspectRatio: false }
+        });
+
+        const el = document.getElementById('recent-runs');
+        el.innerHTML = !runs.length
+          ? `<div class="px-5 py-8 text-center text-slate-400 text-sm">No runs yet. Start one from <b>Assistant</b>.</div>`
+          : runs.slice(0, 12).map(r => {
+              const p = passCounts(r.dimension_scores);
+              return `<div class="px-5 py-3 flex items-center gap-4 hover:bg-slate-50">
+                <div class="flex-1 min-w-0">
+                  <div class="font-medium text-slate-800 truncate">${esc(r.report_name)}</div>
+                  <div class="text-xs text-slate-400">${new Date(r.modified).toLocaleString()} · ${p.pass}/${p.checks} passed · ${r.n_issues} issue(s)</div>
+                </div>
+                <div class="text-lg font-bold ${scoreColor(r.overall_score)}">${r.overall_score.toFixed(1)}</div>
+                <a href="/runs/${encodeURIComponent(r.stem)}/html" target="_blank" class="text-sm text-slate-500 hover:text-slate-900 underline">report</a>
+              </div>`; }).join('');
+      } catch (e) { console.error(e); }
+    }
+
+    // ---- assistant (run qa) ----
+    function renderFiles() {
+      const el = document.getElementById('file-list');
+      el.innerHTML = files.map((f, i) => `
+        <div class="flex items-center gap-3 bg-white border border-slate-200 rounded-lg px-4 py-2">
+          <span class="text-slate-400">📄</span>
+          <span class="flex-1 text-sm text-slate-700 truncate">${esc(f.name)}</span>
+          <span class="text-xs text-slate-400">${(f.size/1024).toFixed(0)} KB</span>
+          <button onclick="App.removeFile(${i})" class="text-slate-300 hover:text-rose-500">✕</button>
+        </div>`).join('');
+      document.getElementById('run-btn').disabled = files.length === 0;
+    }
+    function addFiles(list) { files = files.concat([...list]); renderFiles(); }
+    function removeFile(i) { files.splice(i, 1); renderFiles(); }
+    function clearFiles() { files = []; renderFiles(); document.getElementById('results').innerHTML = ''; document.getElementById('run-status').textContent = ''; }
+
+    async function runQA() {
+      if (!files.length) return;
+      const btn = document.getElementById('run-btn'), status = document.getElementById('run-status');
+      btn.disabled = true;
+      const instruction = document.getElementById('nl-instruction').value.trim();
+      const instrMsg = instruction ? ` (focus: ${instruction.substring(0, 40)}${instruction.length > 40 ? '…' : ''})` : '';
+      status.textContent = `Running ${files.length} report(s)${instrMsg}…`;
+      const fd = new FormData();
+      files.forEach(f => fd.append('files', f));
+      if (instruction) fd.append('instruction', instruction);
+      try {
+        const reports = await api('/qa', { method: 'POST', body: fd });
+        status.textContent = `Done · ${reports.length} report(s).`;
+        const opts = {
+          graphs: document.getElementById('opt-graphs').checked,
+          kpis: document.getElementById('opt-kpis').checked,
+          issues: document.getElementById('opt-issues').checked,
+          recs: document.getElementById('opt-recs').checked,
+        };
+        renderResults(reports, opts);
+      } catch (e) { status.innerHTML = `<span class="text-rose-600">Error: ${esc(e.message)}</span>`; }
+      finally { btn.disabled = false; }
+    }
+
+    function renderResults(reports, opts) {
+      const el = document.getElementById('results');
+      const instruction = document.getElementById('nl-instruction').value.trim();
+      const instrHeader = instruction
+        ? `<div class="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg"><div class="text-sm text-blue-900"><strong>Focus:</strong> ${esc(instruction)}</div></div>`
+        : '';
+      el.innerHTML = instrHeader + reports.map((r, idx) => {
+        const p = passCounts(r.dimension_scores);
+        const issues = (r.findings || []).filter(f => f.verdict !== 'pass');
+        const sevCounts = { critical: 0, major: 0, minor: 0, info: 0 };
+        issues.forEach(f => sevCounts[f.severity] = (sevCounts[f.severity]||0)+1);
+
+        const dims = (r.dimension_scores || []).map(d => {
+          const sub = d.name === 'adherence' ? `${d.n_pass}/${d.n_checks} passed` : `${d.n_issues} issue(s)`;
+          return `<div class="mt-2">
+            <div class="flex justify-between text-xs text-slate-500"><span class="capitalize">${d.name} · ${sub}</span><span>${d.score.toFixed(0)}</span></div>
+            <div class="h-2 bg-slate-100 rounded mt-1 overflow-hidden"><div class="h-full ${barColor(d.score)}" style="width:${d.score}%"></div></div>
+          </div>`; }).join('');
+
+        const recs = opts.recs && (r.recommendations||[]).length
+          ? `<div class="mt-4"><div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Recommendations</div>
+             <ul class="mt-1 space-y-1 text-sm text-slate-600 list-disc list-inside">${r.recommendations.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
+
+        const issuesHtml = opts.issues ? (issues.length ? issues.map(f => `
+          <div class="border-l-2 ${f.severity==='critical'?'border-rose-400':f.severity==='major'?'border-amber-400':'border-sky-400'} pl-3 py-1">
+            <div class="flex items-center gap-2 flex-wrap">${sevBadge(f.severity)}
+              <span class="font-medium text-slate-800 text-sm">${esc(f.title)}</span>
+              <span class="text-xs text-slate-400">${f.decided_by === 'rule' ? '· rule-decided' : ''}</span></div>
+            <div class="text-sm text-slate-600 mt-0.5">${esc(f.explanation)}</div>
+            ${f.source ? `<div class="text-xs text-slate-400 mt-0.5">cites: ${esc(f.source)}${f.requirement_id?' ('+f.requirement_id+')':''}</div>` : ''}
+          </div>`).join('') : `<div class="text-sm text-emerald-600">✓ No issues — clean report.</div>`) : '';
+
+        return `<div class="bg-white rounded-xl border border-slate-200 p-5">
+          <div class="flex items-start justify-between gap-6">
+            <div class="flex-1">
+              <div class="font-semibold text-slate-900">${esc(r.report_name)}</div>
+              <div class="text-sm text-slate-500 mt-1">${esc(r.summary||'')}</div>
+              ${opts.kpis ? `<div class="flex gap-6 mt-3">
+                <div><div class="text-2xl font-bold text-slate-900">${p.pass}/${p.checks}</div><div class="text-xs text-slate-400">requirements passed</div></div>
+                <div><div class="text-2xl font-bold text-rose-600">${issues.length}</div><div class="text-xs text-slate-400">open issues</div></div>
+              </div>` : ''}
+              ${dims}
+            </div>
+            ${opts.graphs ? `<div class="w-40 shrink-0 text-center">
+              <div class="h-40 relative"><canvas id="gauge-${idx}"></canvas>
+                <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <div class="text-3xl font-bold ${scoreColor(r.overall_score)}">${r.overall_score.toFixed(0)}</div>
+                  <div class="text-xs text-slate-400">/ 100</div>
+                </div></div>
+            </div>` : ''}
+          </div>
+          ${issuesHtml ? `<div class="mt-4 space-y-3">${issuesHtml}</div>` : ''}
+          ${recs}
+          <div class="mt-4"><a href="/runs/${encodeURIComponent(stem(r.report_name))}/html" target="_blank" class="text-sm text-slate-600 underline hover:text-slate-900">Open full HTML report ↗</a></div>
+        </div>`;
+      }).join('');
+
+      if (opts.graphs) {
+        reports.forEach((r, idx) => {
+          const s = r.overall_score;
+          chart(`gauge-${idx}`, {
+            type: 'doughnut',
+            data: { datasets: [{ data: [s, 100 - s], backgroundColor: [scoreHex(s), '#e2e8f0'],
+              borderWidth: 0, circumference: 360, cutout: '78%' }] },
+            options: { plugins: { legend: { display: false }, tooltip: { enabled: false } }, maintainAspectRatio: false }
+          });
+        });
+      }
+    }
+
+    // ---- knowledge base ----
+    async function loadKB() {
+      try {
+        const [summary, data] = await Promise.all([api('/kb/summary'), api('/requirements')]);
+        document.getElementById('kb-summary').textContent = summary.paragraph;
+        document.getElementById('kb-sources').innerHTML = summary.sources.length
+          ? `Sources: ${summary.sources.map(s=>`<span class="bg-slate-100 px-2 py-0.5 rounded">${esc(s)}</span>`).join(' ')}` : '';
+
+        const cats = summary.categories;
+        chart('chart-kb', {
+          type: 'doughnut',
+          data: { labels: cats.map(c => c[0]),
+            datasets: [{ data: cats.map(c => c[1]),
+              backgroundColor: ['#0ea5e9','#f59e0b','#8b5cf6','#10b981','#e11d48','#64748b'] }] },
+          options: { plugins: { legend: { position: 'bottom', labels: { font: { size: 10 } } } }, maintainAspectRatio: false }
+        });
+
+        const groups = Object.entries(data.categories);
+        document.getElementById('kb-requirements').innerHTML = groups.length ? groups.map(([cat, reqs]) => `
+          <div class="bg-white rounded-xl border border-slate-200">
+            <div class="px-4 py-2.5 border-b border-slate-100 font-semibold capitalize text-slate-800 flex justify-between"><span>${esc(cat)}</span><span class="text-slate-400 text-sm font-normal">${reqs.length}</span></div>
+            <div class="divide-y divide-slate-50">${reqs.map(r => `
+              <div class="px-4 py-2.5 flex items-start gap-3">
+                <span class="text-xs text-slate-400 font-mono mt-0.5">${esc(r.requirement_id)}</span>
+                <span class="flex-1 text-sm text-slate-700">${esc(r.text)}</span>${sevBadge(r.severity)}
+              </div>`).join('')}</div>
+          </div>`).join('') : `<div class="text-sm text-slate-400">No requirements. Add documentation above.</div>`;
+      } catch (e) { console.error(e); }
+    }
+
+    async function buildKB(list) {
+      const fd = new FormData(); [...list].forEach(f => fd.append('files', f));
+      try {
+        const res = await api('/kb/build', { method: 'POST', body: fd });
+        loadKB();
+      } catch (e) { console.error(e); }
+    }
+
+    async function resetKB() {
+      if (!confirm('Clear the entire knowledge base?')) return;
+      await api('/kb/reset', { method: 'POST' });
+      loadKB();
+    }
+
+    // ---- ask questions (independent Q&A) ----
+    // ---- init ----
+    function init() {
+      document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => go(b.dataset.tab)));
+
+      document.getElementById('gen-summary-btn').addEventListener('click', generateSummary);
+
+      const dz = document.getElementById('dropzone'), fi = document.getElementById('file-input');
+      dz.addEventListener('click', () => fi.click());
+      fi.addEventListener('change', e => addFiles(e.target.files));
+      ['dragover','dragenter'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('border-slate-500','bg-slate-50'); }));
+      ['dragleave','drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('border-slate-500','bg-slate-50'); }));
+      dz.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+
+      document.getElementById('run-btn').addEventListener('click', runQA);
+      document.getElementById('clear-btn').addEventListener('click', clearFiles);
+      document.getElementById('focus-btn').addEventListener('click', async () => {
+        const question = document.getElementById('nl-instruction').value.trim();
+        if (!question) {
+          alert('Please enter a question');
+          return;
+        }
+        const response = document.getElementById('focus-response');
+        const answer = document.getElementById('focus-answer');
+        response.style.display = 'block';
+        answer.textContent = 'Thinking…';
+        try {
+          const result = await api('/qa/ask', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              question: question,
+              context: 'kb'
+            })
+          });
+          answer.textContent = result.answer || result.error || 'No answer generated';
+          setTimeout(() => response.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 100);
+        } catch (e) {
+          answer.innerHTML = `<span class="text-rose-600">Error: ${esc(e.message)}</span>`;
+        }
+      });
+
+      const kdz = document.getElementById('kb-dropzone'), kfi = document.getElementById('kb-file-input');
+      kdz.addEventListener('click', () => kfi.click());
+      kfi.addEventListener('change', e => buildKB(e.target.files));
+      ['dragover','dragenter'].forEach(ev => kdz.addEventListener(ev, e => { e.preventDefault(); kdz.classList.add('border-slate-500','bg-slate-50'); }));
+      ['dragleave','drop'].forEach(ev => kdz.addEventListener(ev, e => { e.preventDefault(); kdz.classList.remove('border-slate-500','bg-slate-50'); }));
+      kdz.addEventListener('drop', e => { e.preventDefault(); buildKB(e.dataTransfer.files); });
+      document.getElementById('kb-reset-btn').addEventListener('click', resetKB);
+
+      api('/health').then(h => {
+        document.getElementById('nav-provider').textContent = `provider: ${h.provider}`;
+        // Store KB status for use in Assistant tab
+        window.kbBuilt = h.kb_built;
+      }).catch(() => document.getElementById('nav-provider').textContent = 'offline');
+
+      go('about');
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+    function refreshReporting() {
+      loadReporting();
+    }
+
+    return { go, removeFile, runQA, showSummary, closeSummary, refreshReporting };
+  })();
+  </script>
+</body>
+</html>

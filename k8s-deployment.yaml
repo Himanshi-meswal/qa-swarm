@@ -1,0 +1,260 @@
+---
+# Namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: qa-swarm
+
+---
+# ConfigMap for environment variables
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: qa-swarm-config
+  namespace: qa-swarm
+data:
+  QA_LLM_PROVIDER: "openrouter"
+  QA_CHAT_MODEL: "meta-llama/llama-3.1-70b-instruct"
+  QA_EMBED_MODEL: "openai/text-embedding-3-small"
+  QA_KB_DIR: "/data/kb_store"
+  QA_OUTPUT_DIR: "/data/out"
+  QA_BATCH_CONCURRENCY: "4"
+  QA_MAX_PARALLEL_AGENTS: "8"
+
+---
+# Secret for sensitive data
+apiVersion: v1
+kind: Secret
+metadata:
+  name: qa-swarm-secrets
+  namespace: qa-swarm
+type: Opaque
+stringData:
+  openrouter-api-key: "your-api-key-here"
+
+---
+# PersistentVolumeClaim for KB storage
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: qa-swarm-pvc
+  namespace: qa-swarm
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 10Gi
+
+---
+# Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qa-swarm
+  namespace: qa-swarm
+  labels:
+    app: qa-swarm
+    version: "1.0"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: qa-swarm
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: qa-swarm
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: qa-swarm
+      containers:
+      - name: qa-swarm
+        image: qa-swarm:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8080
+          name: http
+          protocol: TCP
+        envFrom:
+        - configMapRef:
+            name: qa-swarm-config
+        env:
+        - name: QA_OPENROUTER_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: qa-swarm-secrets
+              key: openrouter-api-key
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 15
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 2
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: false
+          runAsNonRoot: false
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: qa-swarm-pvc
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - qa-swarm
+              topologyKey: kubernetes.io/hostname
+
+---
+# Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: qa-swarm
+  namespace: qa-swarm
+  labels:
+    app: qa-swarm
+spec:
+  type: LoadBalancer
+  ports:
+  - port: 80
+    targetPort: http
+    protocol: TCP
+    name: http
+  selector:
+    app: qa-swarm
+  sessionAffinity: ClientIP
+  sessionAffinityConfig:
+    clientIP:
+      timeoutSeconds: 10800
+
+---
+# ServiceAccount
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: qa-swarm
+  namespace: qa-swarm
+
+---
+# Role
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: qa-swarm
+  namespace: qa-swarm
+rules:
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get", "list"]
+- apiGroups: [""]
+  resources: ["secrets"]
+  verbs: ["get"]
+
+---
+# RoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: qa-swarm
+  namespace: qa-swarm
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: qa-swarm
+subjects:
+- kind: ServiceAccount
+  name: qa-swarm
+  namespace: qa-swarm
+
+---
+# HorizontalPodAutoscaler
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: qa-swarm
+  namespace: qa-swarm
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: qa-swarm
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+
+---
+# Ingress (optional, for production)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: qa-swarm
+  namespace: qa-swarm
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - qa-swarm.example.com
+    secretName: qa-swarm-tls
+  rules:
+  - host: qa-swarm.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: qa-swarm
+            port:
+              number: 80

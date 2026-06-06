@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  qa-swarm:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: qa-swarm
+    ports:
+      - "8080:8080"
+    environment:
+      QA_LLM_PROVIDER: openrouter
+      QA_OPENROUTER_API_KEY: ${QA_OPENROUTER_API_KEY}
+      QA_CHAT_MODEL: meta-llama/llama-3.1-70b-instruct
+      QA_EMBED_MODEL: openai/text-embedding-3-small
+      QA_KB_DIR: /app/kb_store
+      QA_OUTPUT_DIR: /app/out
+      QA_BATCH_CONCURRENCY: "4"
+      QA_MAX_PARALLEL_AGENTS: "8"
+    volumes:
+      - qa-swarm-kb:/app/kb_store
+      - qa-swarm-out:/app/out
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - qa-network
+
+networks:
+  qa-network:
+    driver: bridge
+
+volumes:
+  qa-swarm-kb:
+    driver: local
+  qa-swarm-out:
+    driver: local
