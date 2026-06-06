@@ -108,19 +108,25 @@
           <p class="text-slate-500 mt-1">Dashboard of QA runs, scores, and key metrics.</p>
 
           <!-- LLM Summary Generator -->
-          <div id="summary-generator" class="bg-white rounded-xl border border-slate-200 p-6 mt-6 hidden">
-            <div class="flex items-center justify-between mb-4">
+          <div id="summary-generator" hidden class="space-y-6">
+            <div class="flex items-center justify-between">
               <div>
-                <h2 class="text-lg font-semibold text-slate-900">Generate Report Summary</h2>
-                <p class="text-sm text-slate-500 mt-1">Create an AI-powered executive summary of all QA runs</p>
+                <h2 class="text-2xl font-bold text-slate-900">Executive Summary</h2>
+                <p class="text-slate-500 mt-1">AI-powered synthesis of all QA runs</p>
               </div>
-              <button onclick="App.closeSummary()" class="text-slate-400 hover:text-slate-600">✕</button>
+              <button onclick="App.closeSummary()" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200">← Back to Dashboard</button>
             </div>
-            <button id="gen-summary-btn" class="bg-slate-900 text-white px-5 py-2.5 rounded-lg font-medium hover:bg-slate-700">Generate Summary</button>
-            <span id="gen-summary-status" class="text-sm text-slate-500 ml-3"></span>
-            <div id="summary-result" class="mt-4 p-4 bg-slate-50 rounded-lg hidden">
-              <div class="text-sm font-semibold text-slate-700 mb-2">Executive Summary:</div>
-              <div id="summary-text" class="text-slate-700 leading-relaxed"></div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-6">
+              <button id="gen-summary-btn" class="bg-blue-600 text-white px-6 py-2.5 rounded-lg font-medium hover:bg-blue-700">Generate Summary</button>
+              <span id="gen-summary-status" class="text-sm text-slate-500 ml-3"></span>
+            </div>
+
+            <div id="summary-result" hidden class="bg-white rounded-xl border border-slate-200 p-8">
+              <div class="prose prose-sm max-w-4xl mx-auto">
+                <div class="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-4">Executive Summary</div>
+                <div id="summary-text" class="text-lg text-slate-800 leading-relaxed whitespace-pre-wrap"></div>
+              </div>
             </div>
           </div>
 
@@ -371,12 +377,20 @@
       document.getElementById('summary-generator').hidden = false;
       document.getElementById('reporting-content').hidden = true;
       document.getElementById('reporting-empty').hidden = true;
+      document.querySelectorAll('[id^="chart-"]').forEach(c => {
+        if (c.chart) c.chart.destroy();
+      });
     }
 
     function closeSummary() {
       document.getElementById('summary-generator').hidden = true;
-      document.getElementById('reporting-content').hidden = allRuns.length === 0;
-      document.getElementById('reporting-empty').hidden = allRuns.length > 0;
+      if (allRuns.length > 0) {
+        document.getElementById('reporting-content').hidden = false;
+        document.getElementById('reporting-empty').hidden = true;
+      } else {
+        document.getElementById('reporting-empty').hidden = false;
+        document.getElementById('reporting-content').hidden = true;
+      }
     }
 
     async function generateSummary() {
@@ -424,6 +438,7 @@ Write a professional, actionable summary.`;
       try {
         const runs = await api('/runs');
         allRuns = runs;
+        document.getElementById('summary-generator').hidden = true;
         document.getElementById('reporting-empty').hidden = runs.length > 0;
         document.getElementById('reporting-content').hidden = runs.length === 0;
         document.getElementById('kpi-runs').textContent = runs.length;
