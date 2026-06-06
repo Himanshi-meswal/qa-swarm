@@ -182,7 +182,7 @@ async def run_html(stem: str) -> HTMLResponse:
 
 
 # --------------------------------------------------------------------------- #
-# Summarization
+# Summarization & Q&A
 # --------------------------------------------------------------------------- #
 @app.post("/qa/summarize")
 async def summarize(request: Request) -> JSONResponse:
@@ -193,8 +193,57 @@ async def summarize(request: Request) -> JSONResponse:
         return JSONResponse({"summary": result})
     except Exception as e:
         return JSONResponse(
-            {"summary": f"[Summary generation failed: {str(e)[:100]}. Please use mock provider or check Gemini quota.]"},
+            {"summary": f"[Summary generation failed: {str(e)[:100]}. Please check LLM provider configuration.]"},
             status_code=200
+        )
+
+
+@app.post("/qa/ask")
+async def ask_question(request: Request) -> JSONResponse:
+    """Ask questions about the knowledge base and QA reports.
+
+    Supports queries like:
+    - "What are the approval requirements?"
+    - "Summarize the main data quality issues"
+    - "What compliance gaps were found across all reports?"
+    """
+    body = await request.json()
+    question = body.get("question", "").strip()
+    context_type = body.get("context", "kb")  # "kb" or report stem
+
+    if not question:
+        return JSONResponse({"error": "question required"}, status_code=400)
+
+    try:
+        # If context is a specific report, retrieve its data
+        if context_type != "kb":
+            try:
+                report_path = _out_dir() / f"{Path(context_type).stem}.json"
+                if report_path.exists():
+                    report_json = report_path.read_text()
+                    context_data = f"Report data:\n{report_json[:2000]}"  # Limit to avoid token overflow
+                else:
+                    context_data = ""
+            except:
+                context_data = ""
+        else:
+            # Use KB context: retrieve relevant requirements
+            req_summary = KB.summary()
+            context_data = f"Knowledge Base Summary:\n{req_summary['paragraph']}"
+
+        prompt = f"""{context_data}
+
+Question: {question}
+
+Provide a concise, actionable answer based on the above information."""
+
+        answer = await KB.llm.chat_text(prompt, task="ask_question")
+        return JSONResponse({"answer": answer})
+
+    except Exception as e:
+        return JSONResponse(
+            {"error": f"Question answering failed: {str(e)[:100]}"},
+            status_code=500
         )
 
 

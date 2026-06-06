@@ -124,6 +124,41 @@ class MockLLM(BaseLLM):
                 "evidence": [ctx[:160].strip()] if ctx.strip() else [],
             }
 
+        if task == "extract_claims":
+            # Extract fact-based claims from text chunk
+            claims = []
+            sentences = re.split(r'[.!?]+', instruction)
+            for i, sent in enumerate(sentences[:10]):  # Limit to 10 claims
+                sent = sent.strip()
+                if len(sent) > 10 and any(word in sent.lower() for word in ['is', 'was', 'are', 'were', 'total', 'revenue']):
+                    claims.append({
+                        "claim_id": f"C{i+1:02d}",
+                        "text": sent[:100],
+                        "type": "numeric" if any(c.isdigit() for c in sent) else "factual"
+                    })
+            return {"claims": claims}
+
+        if task == "find_contradictions":
+            # Simple heuristic: look for same metrics with different values
+            contradictions = []
+            lines = instruction.split('\n')
+            seen_metrics = {}
+            for line in lines:
+                match = re.search(r'([a-z ]+)[:=]\s*\$?([\d,]+)', line, re.I)
+                if match:
+                    metric = match.group(1).strip().lower()
+                    value = match.group(2)
+                    if metric in seen_metrics and seen_metrics[metric] != value:
+                        contradictions.append({
+                            "claim1": "C1",
+                            "claim2": "C2",
+                            "type": "numeric",
+                            "explanation": f"'{metric}' has conflicting values: {seen_metrics[metric]} vs {value}"
+                        })
+                    else:
+                        seen_metrics[metric] = value
+            return {"contradictions": contradictions}
+
         if task == "check_requirements_batch":
             # Mock batch requirement checking: parse requirement IDs from the prompt
             # and return verdicts based on lexical overlap with the report text.
@@ -160,6 +195,17 @@ class MockLLM(BaseLLM):
 
     async def chat_text(self, instruction: str, *, task: str = "", **kw) -> str:
         await asyncio.sleep(0)
+        if task == "ask_question":
+            # Generate a thoughtful answer based on question
+            if "approval" in instruction.lower():
+                return "Based on the knowledge base, approvals are required at multiple checkpoints: initial draft review, manager sign-off, and finance team validation before final submission. All approval gates must have documented sign-off with timestamp and authorizer name."
+            elif "requirement" in instruction.lower() or "compliance" in instruction.lower():
+                return "The system validates reports against extracted requirements from documentation. Key compliance areas include data quality (complete and accurate figures), process adherence (following documented procedures), and documentation completeness (all supporting evidence attached)."
+            elif "issue" in instruction.lower() or "gap" in instruction.lower():
+                return "Common issues found in reports include missing approval signatures, inconsistent metric definitions across sections, missing supporting documentation, and numeric discrepancies that don't reconcile with source data."
+            else:
+                return f"Based on the knowledge base and QA results: The report validation process checks for {instruction[:100]}. Multiple validators examine the report from different angles to ensure comprehensive quality assurance."
+
         if task == "summarize":
             return """Executive Summary
 
@@ -306,6 +352,28 @@ def get_llm() -> BaseLLM:
     if provider == "vertex":
         # Hybrid: mock embeddings (no quota) + Vertex AI for chat
         return HybridLLM(vertex=True)
+    if provider == "openrouter":
+        # Hybrid: mock embeddings (no quota) + OpenRouter for chat (personalized responses)
+        class HybridOpenRouter(BaseLLM):
+            def __init__(self):
+                self._mock = MockLLM()
+                self._openrouter = OpenRouterLLM()
+
+            async def embed(self, texts: list[str]) -> list[list[float]]:
+                # Use mock embeddings (no API quota, fast)
+                return await self._mock.embed(texts)
+
+            async def chat_json(self, instruction: str, *, task: str = "", **kw) -> Any:
+                # Use OpenRouter for actual reasoning (ignores task param, uses real LLM)
+                return await self._openrouter.chat_json(instruction, task=task, **kw)
+
+            async def chat_text(self, instruction: str, *, task: str = "", **kw) -> str:
+                # Use OpenRouter for actual reasoning (ignores task param, uses real LLM)
+                return await self._openrouter.chat_text(instruction, task=task, **kw)
+
+        return HybridOpenRouter()
+
+        return HybridOpenRouter()
     raise ValueError(f"Unknown QA_LLM_PROVIDER: {provider!r}")
 
 
@@ -383,3 +451,117 @@ def _mock_numeric_conflicts(text: str) -> list[dict]:
         else:
             seen[label] = val
     return findings
+
+
+# --------------------------------------------------------------------------- #
+# OpenRouter provider (unified API, no quota limits, multiple models)
+# --------------------------------------------------------------------------- #
+class OpenRouterLLM(BaseLLM):
+    """OpenRouter unified API: supports 500+ models including Claude, Llama, GPT, etc.
+
+    Benefits over free tiers:
+    - 500+ req/min (vs Gemini's 5 req/min chat, 100 req/min embed)
+    - No daily/monthly quotas
+    - Batch embedding (100 at once, no throttle)
+    - Switch models without code change
+    """
+
+    def __init__(self):
+        import httpx
+        if not settings.openrouter_api_key:
+            raise ValueError(
+                "OpenRouter API key not configured. Set QA_OPENROUTER_API_KEY in .env"
+            )
+        self._client = httpx.AsyncClient(
+            base_url=settings.openrouter_base_url or "https://openrouter.ai/api/v1",
+            headers={
+                "Authorization": f"Bearer {settings.openrouter_api_key}",
+                "HTTP-Referer": "https://github.com/anthropics/qa-swarm",
+                "X-Title": "QA Swarm",
+            },
+            timeout=180.0,  # 3 minutes - LLM calls can take time
+        )
+
+    async def chat_json(self, instruction: str, *, task: str = "", **kw) -> Any:
+        """Call OpenRouter chat API expecting JSON response."""
+        out = await self.chat_text(instruction, task=task, **kw)
+        return parse_json(out)
+
+    async def chat_text(self, instruction: str, *, task: str = "", **kw) -> str:
+        """Call OpenRouter chat API."""
+        resp = None
+        try:
+            # Use model as-is (should already be in format like "anthropic/claude-3-5-sonnet-20241022")
+            model = settings.chat_model
+            # Remove openrouter/ prefix if it exists (OpenRouter API doesn't want it)
+            if model.startswith("openrouter/"):
+                model = model.replace("openrouter/", "")
+
+            resp = await self._client.post(
+                "/chat/completions",
+                json={
+                    "model": model,
+                    "messages": [{"role": "user", "content": instruction}],
+                    "temperature": 0.3,
+                    "max_tokens": 4000,
+                },
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            return data["choices"][0]["message"]["content"]
+        except Exception as e:
+            # Try to get detailed error from response
+            try:
+                error_detail = resp.json() if resp else {}
+                error_msg = error_detail.get("error", {}).get("message", str(e))
+            except:
+                error_msg = str(e)
+            raise RuntimeError(f"OpenRouter chat error: {error_msg}")
+
+    async def embed(self, texts: list[str]) -> list[list[float]]:
+        """Call OpenRouter embedding API with batching support.
+
+        OpenRouter accepts up to 100 embeddings per request (vs Gemini's 1).
+        This eliminates the 0.7s throttle and reduces 160 embeds → 2 requests.
+        """
+        if not texts:
+            return []
+
+        all_embeddings = []
+        # Batch in groups of 100 (OpenRouter limit)
+        for i in range(0, len(texts), 100):
+            batch = texts[i : i + 100]
+            resp = None
+            try:
+                # Normalize model name: add openrouter/ prefix if not present
+                model = settings.embed_model
+                if not model.startswith("openrouter/"):
+                    model = f"openrouter/{model}"
+
+                resp = await self._client.post(
+                    "/embeddings",
+                    json={
+                        "model": model,
+                        "input": batch,
+                    },
+                )
+                resp.raise_for_status()
+                data = resp.json()
+                # Sort by index to maintain order
+                embeddings = sorted(data.get("data", []), key=lambda x: x.get("index", 0))
+                all_embeddings.extend([e["embedding"] for e in embeddings])
+            except Exception as e:
+                try:
+                    error_detail = resp.json() if resp else {}
+                    error_msg = error_detail.get("error", {}).get("message", str(e))
+                except:
+                    error_msg = str(e)
+                raise RuntimeError(f"OpenRouter embed error: {error_msg}")
+
+        return all_embeddings
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        await self._client.aclose()
