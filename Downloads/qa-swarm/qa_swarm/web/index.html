@@ -191,9 +191,15 @@
             <!-- Natural language input -->
             <div class="bg-white rounded-xl border border-slate-200 mt-6 p-5">
               <label class="block text-sm font-semibold text-slate-900">What would you like to check? (optional)</label>
-              <textarea id="nl-instruction" class="w-full mt-2 px-3 py-2 border border-slate-300 rounded-lg text-sm resize-none" rows="2" placeholder="e.g., 'Focus on revenue consistency and approval signatures' or leave blank to check all requirements"></textarea>
+              <div class="flex gap-2 mt-2">
+                <textarea id="nl-instruction" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm resize-none" rows="2" placeholder="e.g., 'Focus on revenue consistency and approval signatures' or leave blank to check all requirements"></textarea>
+                <button id="focus-btn" class="px-3 py-2 bg-slate-100 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-200 whitespace-nowrap">Get Summary</button>
+              </div>
               <p class="text-xs text-slate-400 mt-2">Focus the review on specific areas. Leave empty to check all requirements.</p>
               <p class="text-xs text-slate-500 mt-1 italic">→ Add report files below, then click <b>Run QA</b> to start validation</p>
+              <div id="focus-summary" class="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg hidden">
+                <div class="text-sm text-blue-900"><strong>Focus area:</strong> <span id="focus-text"></span></div>
+              </div>
             </div>
 
           <!-- File upload -->
@@ -625,6 +631,17 @@
 
       document.getElementById('run-btn').addEventListener('click', runQA);
       document.getElementById('clear-btn').addEventListener('click', clearFiles);
+      document.getElementById('focus-btn').addEventListener('click', () => {
+        const instruction = document.getElementById('nl-instruction').value.trim();
+        const summary = document.getElementById('focus-summary');
+        const text = document.getElementById('focus-text');
+        if (instruction) {
+          text.textContent = instruction;
+          summary.hidden = false;
+        } else {
+          summary.hidden = true;
+        }
+      });
 
       const kdz = document.getElementById('kb-dropzone'), kfi = document.getElementById('kb-file-input');
       kdz.addEventListener('click', () => kfi.click());
